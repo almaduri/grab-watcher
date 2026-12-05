@@ -26,29 +26,39 @@ function sleep(ms) {
 
 async function main() {
   const grabUrl = process.env.GRAB_URL;
+  if (!grabUrl) {
+    throw new Error("Missing GRAB_URL environment variable");
+  }
+
   const maxChecks = 240;
   const intervalMs = 30_000;
 
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    await page.goto(grabUrl, { waitUntil: "networkidle", timeout: 45_000 });
+    await page.goto(grabUrl, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    await sleep(3_000);
 
     for (let attempt = 1; attempt <= maxChecks; attempt++) {
-      await page.reload({ waitUntil: "networkidle", timeout: 45_000 });
-      const locator = page.locator(`xpath=${XPATH}`);
+      try {
+        await page.reload({ waitUntil: "domcontentloaded", timeout: 45_000 });
+        await sleep(3_000);
 
-      if ((await locator.count()) > 0) {
-        const statusText = ((await locator.first().innerText()) || "").trim();
-        console.log(`[${attempt}/${maxChecks}] Status: ${statusText}`);
+        const locator = page.locator(`xpath=${XPATH}`);
+        if ((await locator.count()) > 0) {
+          const statusText = ((await locator.first().innerText()) || "").trim();
+          console.log(`[${attempt}/${maxChecks}] Status: ${statusText}`);
 
-        const matched = TRIGGERS.some((t) => statusText.toLowerCase().includes(t));
-        if (matched) {
-          await sendTelegram(`Grab update: ${statusText}\n${grabUrl}`);
-          break;
+          const matched = TRIGGERS.some((t) => statusText.toLowerCase().includes(t));
+          if (matched) {
+            await sendTelegram(`Grab update: ${statusText}\n${grabUrl}`);
+            break;
+          }
+        } else {
+          console.log(`[${attempt}/${maxChecks}] Status element not found.`);
         }
-      } else {
-        console.log(`[${attempt}/${maxChecks}] Status element not found.`);
+      } catch (err) {
+        console.log(`[${attempt}/${maxChecks}] Check warning: ${err.message}`);
       }
 
       if (attempt < maxChecks) {
@@ -60,7 +70,12 @@ async function main() {
   }
 }
 
-main().catch((err) => {
+main().catch(async (err) => {
   console.error(err);
+  try {
+    await sendTelegram(`Grab watcher error: ${err.message}\n${process.env.GRAB_URL || ""}`);
+  } catch (tgErr) {
+    console.error("Failed to send error alert to Telegram:", tgErr);
+  }
   process.exit(1);
 });
