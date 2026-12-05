@@ -2,12 +2,7 @@ import { chromium } from "playwright";
 
 const XPATH =
   "//div[contains(@class, 'StatusDetails__middle___')]//span[contains(@class, 'StatusDetails__textTitle___')][1]";
-// const TRIGGERS = ["out for delivery", "on the way", "out of delivery"];
-const TRIGGERS = ["arrived"];
-// Temporary test overrides (delete these test lines and uncomment above when done):
-// const XPATH_ORIG = XPATH;
-const TEST_XPATH = "//table//tbody//tr[1]//td[1]";
-const TEST_TRIGGERS = ["cierra"];
+const TRIGGERS = ["out for delivery", "on the way", "out of delivery"];
 
 async function sendTelegram(text) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -33,43 +28,31 @@ async function main() {
   const grabUrl = process.env.GRAB_URL;
   const maxChecks = 10;
   const intervalMs = 30_000;
-  // Temporary test settings (delete these two lines when done):
-  const testMaxChecks = 2;
-  const testIntervalMs = 5_000;
 
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    // await page.goto(grabUrl, { waitUntil: "networkidle", timeout: 45_000 });
-    await page.goto(grabUrl, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    await page.goto(grabUrl, { waitUntil: "networkidle", timeout: 45_000 });
 
-    // for (let attempt = 1; attempt <= maxChecks; attempt++) {
-    for (let attempt = 1; attempt <= testMaxChecks; attempt++) {
-      // await page.reload({ waitUntil: "networkidle", timeout: 45_000 });
-      await page.reload({ waitUntil: "domcontentloaded", timeout: 45_000 });
-      // const locator = page.locator(`xpath=${XPATH}`);
-      const locator = page.locator(`xpath=${TEST_XPATH}`);
+    for (let attempt = 1; attempt <= maxChecks; attempt++) {
+      await page.reload({ waitUntil: "networkidle", timeout: 45_000 });
+      const locator = page.locator(`xpath=${XPATH}`);
 
       if ((await locator.count()) > 0) {
         const statusText = ((await locator.first().innerText()) || "").trim();
-        // console.log(`[${attempt}/${maxChecks}] Status: ${statusText}`);
-        console.log(`[${attempt}/${testMaxChecks}] Status: ${statusText}`);
+        console.log(`[${attempt}/${maxChecks}] Status: ${statusText}`);
 
-        // const matched = TRIGGERS.some((t) => statusText.toLowerCase().includes(t));
-        const matched = TEST_TRIGGERS.some((t) => statusText.toLowerCase().includes(t));
+        const matched = TRIGGERS.some((t) => statusText.toLowerCase().includes(t));
         if (matched) {
           await sendTelegram(`Grab update: ${statusText}\n${grabUrl}`);
           break;
         }
       } else {
-        // console.log(`[${attempt}/${maxChecks}] Status element not found.`);
-        console.log(`[${attempt}/${testMaxChecks}] Status element not found.`);
+        console.log(`[${attempt}/${maxChecks}] Status element not found.`);
       }
 
-      // if (attempt < maxChecks) {
-      if (attempt < testMaxChecks) {
-        // await sleep(intervalMs);
-        await sleep(testIntervalMs);
+      if (attempt < maxChecks) {
+        await sleep(intervalMs);
       }
     }
   } finally {
