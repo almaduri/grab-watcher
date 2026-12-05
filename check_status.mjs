@@ -26,7 +26,7 @@ function sleep(ms) {
 
 async function main() {
   const grabUrl = process.env.GRAB_URL;
-  const maxChecks = 10;
+  const maxChecks = 240;
   const intervalMs = 30_000;
 
   const browser = await chromium.launch({ headless: true });
