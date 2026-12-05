@@ -1,8 +1,36 @@
 import { chromium } from "playwright";
 
-const XPATH =
-  "//div[contains(@class, 'StatusDetails__middle___')]//span[contains(@class, 'StatusDetails__textTitle___')][1]";
-const TRIGGERS = ["out for delivery", "on the way", "out of delivery"];
+const PLATFORMS = {
+  grab: {
+    label: "Grab",
+    matchUrl: (url) => /grab\.com/i.test(url),
+    xpath:
+      "//div[contains(@class, 'StatusDetails__middle___')]//span[contains(@class, 'StatusDetails__textTitle___')][1]",
+    isTriggered: (statusText) => {
+      const triggers = ["out for delivery", "on the way", "out of delivery"];
+      return triggers.some((t) => statusText.toLowerCase().includes(t));
+    },
+  },
+  shopeefood: {
+    label: "ShopeeFood",
+    matchUrl: (url) => /shopeefood\.co\.id/i.test(url),
+    xpath: "//h2[contains(@class, 'StatusHero_statusTitle__')]",
+    isTriggered: (statusText) => {
+      const normalized = statusText.trim().toLowerCase();
+      return (
+        normalized.length > 0 &&
+        normalized !== "restoran menyiapkan pesananmu"
+      );
+    },
+  },
+};
+
+function detectPlatform(url) {
+  for (const cfg of Object.values(PLATFORMS)) {
+    if (cfg.matchUrl(url)) return cfg;
+  }
+  throw new Error(`Unsupported delivery URL: ${url}`);
+}
 
 async function sendTelegram(text) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
@@ -25,18 +53,19 @@ function sleep(ms) {
 }
 
 async function main() {
-  const grabUrl = process.env.GRAB_URL;
-  if (!grabUrl) {
+  const orderUrl = process.env.GRAB_URL;
+  if (!orderUrl) {
     throw new Error("Missing GRAB_URL environment variable");
   }
 
+  const platform = detectPlatform(orderUrl);
   const maxChecks = 240;
   const intervalMs = 30_000;
 
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
-    await page.goto(grabUrl, { waitUntil: "domcontentloaded", timeout: 45_000 });
+    await page.goto(orderUrl, { waitUntil: "domcontentloaded", timeout: 45_000 });
     await sleep(3_000);
 
     for (let attempt = 1; attempt <= maxChecks; attempt++) {
@@ -44,21 +73,20 @@ async function main() {
         await page.reload({ waitUntil: "domcontentloaded", timeout: 45_000 });
         await sleep(3_000);
 
-        const locator = page.locator(`xpath=${XPATH}`);
+        const locator = page.locator(`xpath=${platform.xpath}`);
         if ((await locator.count()) > 0) {
           const statusText = ((await locator.first().innerText()) || "").trim();
-          console.log(`[${attempt}/${maxChecks}] Status: ${statusText}`);
+          console.log(`[${platform.label}] [${attempt}/${maxChecks}] Status: ${statusText}`);
 
-          const matched = TRIGGERS.some((t) => statusText.toLowerCase().includes(t));
-          if (matched) {
-            await sendTelegram(`Grab update: ${statusText}\n${grabUrl}`);
+          if (platform.isTriggered(statusText)) {
+            await sendTelegram(`${platform.label} update: ${statusText}\n${orderUrl}`);
             break;
           }
         } else {
-          console.log(`[${attempt}/${maxChecks}] Status element not found.`);
+          console.log(`[${platform.label}] [${attempt}/${maxChecks}] Status element not found.`);
         }
       } catch (err) {
-        console.log(`[${attempt}/${maxChecks}] Check warning: ${err.message}`);
+        console.log(`[${platform.label}] [${attempt}/${maxChecks}] Check warning: ${err.message}`);
       }
 
       if (attempt < maxChecks) {
@@ -73,7 +101,7 @@ async function main() {
 main().catch(async (err) => {
   console.error(err);
   try {
-    await sendTelegram(`Grab watcher error: ${err.message}\n${process.env.GRAB_URL || ""}`);
+    await sendTelegram(`Order watcher error: ${err.message}\n${process.env.GRAB_URL || ""}`);
   } catch (tgErr) {
     console.error("Failed to send error alert to Telegram:", tgErr);
   }
