@@ -16,11 +16,7 @@ const PLATFORMS = {
     matchUrl: (url) => /shopeefood\.co\.id/i.test(url),
     xpath: "//h2[contains(@class, 'StatusHero_statusTitle__')]",
     isTriggered: (statusText) => {
-      const normalized = statusText.trim().toLowerCase();
-      return (
-        normalized.length > 0 &&
-        normalized !== "restoran menyiapkan pesananmu"
-      );
+      return statusText.trim().toLowerCase().includes("driver dalam perjalanan");
     },
   },
 };
