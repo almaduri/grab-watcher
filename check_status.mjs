@@ -3,7 +3,7 @@ import { chromium } from "playwright";
 const XPATH =
   "//div[contains(@class, 'StatusDetails__middle___')]//span[contains(@class, 'StatusDetails__textTitle___')][1]";
 // const TRIGGERS = ["out for delivery", "on the way", "out of delivery"];
-const TRIGGERS = ["Arrived"];
+const TRIGGERS = ["arrived"];
 
 async function sendTelegram(text) {
   const token = process.env.TELEGRAM_BOT_TOKEN;
