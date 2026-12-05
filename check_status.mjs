@@ -11,12 +11,13 @@ const PLATFORMS = {
       return triggers.some((t) => statusText.toLowerCase().includes(t));
     },
   },
+  
   shopeefood: {
     label: "ShopeeFood",
     matchUrl: (url) => /shopeefood\.co\.id/i.test(url),
     xpath: "//h2[contains(@class, 'StatusHero_statusTitle__')]",
     isTriggered: (statusText) => {
-      return statusText.trim().toLowerCase().includes("driver dalam perjalanan");
+      return statusText.trim().toLowerCase().includes("driver menuju alamatmu");
     },
   },
 };
